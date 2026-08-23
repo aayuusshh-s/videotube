@@ -3,7 +3,9 @@ import {apiError} from "../utils/ApiError.js"
 import {User} from "../models/user.model.js"
 import {uploadOnCloudinary} from "../utils/cloudinary.js"
 import { apiResponse } from "../utils/apiResponse.js";
-// import { loginUser } from "../controllers/user.controller.js";
+import jwt from "jsonwebtoken";
+
+const { JsonWebTokenError } = jwt;
 
 const generateAccessAndRefreshTokens = async (userId)=>{
     try{
@@ -118,7 +120,7 @@ const loginUser = asyncHandler(async (req,res)=>{
     }
     const{accessToken,refreshToken}=await generateAccessAndRefreshTokens(user._id)
 
-const loggedInUser = await User.findById(user._id)
+    const loggedInUser = await User.findById(user._id)
     .select("-password -refreshToken");
 
     const options ={
@@ -149,7 +151,7 @@ const logoutUser = asyncHandler(async (req,res)=>{
                 new:true
             }
     )
-const options ={
+    const options ={
         httpOnly :true,
         secure:true
     }
@@ -160,7 +162,57 @@ const options ={
 
 })
 
+const refreshAccessToken = asyncHandler(async(req,res)=>{
+    try {
+        const incomingRefreshToken=req.cookies.refreshToken || req.body.refreshToken
+    
+        if(!incomingRefreshToken) {
+            throw new apiError(401,"unauth req")
+        }
+    
+        const decodedToken = jwt.verify(
+            incomingRefreshToken,
+            process.env.REFRESH_TOKEN_SECRET
+        );   
+    
+        const user =await User.findById(decodedToken._id)
+    
+        if(!user){
+            throw apiError(401,"invalid token")
+        }
+    
+        if(incomingRefreshToken!==user?.refreshToken){
+            throw apiError(401,"ref token expired")
+        }
+    
+        const options ={
+            httpOnly:true,
+            secure:true
+        }
+    
+        const {accessToken,newRefreshToken}=await generateAccessAndRefreshTokens(user._id)
+    
+        return res
+        .status(200)
+        .cookie("accessToken",options)
+        .cookie("newRefreshToken",options)
+        return res
+      .status(200)
+      .cookie("accessToken", accessToken, options)
+      .cookie("refreshToken", newRefreshToken, options)
+      .json(
+        new ApiResponse(
+          200,
+          { accessToken, refreshToken: newRefreshToken },
+          "Access token refreshed"
+        )
+      );
+    } catch (error) {
+        throw new apiError(401,error?.message || "invalid ref token")
+    }
+})
+
 export { registerUser,
-    loginUser,logoutUser
+    loginUser,logoutUser,refreshAccessToken
  };
 
