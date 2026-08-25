@@ -1,2 +1,1 @@
-backend with js
-chai with backend 
+backend with MERN
