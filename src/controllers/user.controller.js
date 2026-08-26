@@ -23,7 +23,9 @@ const generateAccessAndRefreshTokens = async (userId)=>{
     }
 }
 
-const registerUser = asyncHandler( async (req, res) => { //async for additional wait
+const registerUser = asyncHandler( async (req, res) => { 
+    //async for additional wait
+    
     // algorithm of creating user
     //get user details from frontend 
     //validation - not empty
@@ -519,6 +521,8 @@ const getWatchHistory = asyncHandler(async (req, res) => {
             )
         );
 });
+
+
 
 export { registerUser,
     loginUser,logoutUser,
