@@ -315,11 +315,159 @@ const updateUserCoverImage = asyncHandler(async (req,res)=>{
     )
 })
 
+const getUserChannelProfile = asyncHandler(async (req, res) => {
+
+    const { username } = req.params;
+
+    if (!username?.trim()) {
+        throw new apiError(400, "username is missing");
+    }
+
+    const channel = await User.aggregate([
+        {
+            $match: {
+                username: username.toLowerCase()
+            }
+        },
+
+        {
+            $lookup: {
+                from: "subscriptions",
+                localField: "_id",
+                foreignField: "channel",
+                as: "subscribers"
+            }
+        },
+
+        {
+            $lookup: {
+                from: "subscriptions",
+                localField: "_id",
+                foreignField: "subscriber",
+                as: "subscribedTo"
+            }
+        },
+
+        {
+            $addFields: {
+                subscribersCount: {
+                    $size: "$subscribers"
+                },
+
+                channelSubscribedToCount: {
+                    $size: "$subscribedTo"
+                },
+
+                isSubscribed: {
+                    // $in: [
+                    //     req.user?._id,
+                    //     "$subscribers.subscriber"
+                    // ]
+                    $cond :{
+                        if:{$in:[req.user?._id,"$subscribers.subscriber"]},
+                        then :true,
+                        else :false
+                    }
+                }
+            }
+        },
+        { //need to sent to user
+            $project: {
+                fullName: 1,
+                username: 1,
+                avatar: 1,
+                coverImage: 1,
+                subscribersCount: 1,
+                channelSubscribedToCount: 1,
+                isSubscribed: 1
+            }
+        }
+    ]);
+
+    if (!channel?.length) {
+        throw new apiError(404, "Channel does not exist");
+    }
+    //channel will looklike 
+    /*
+    channel = [
+    {
+        _id: ObjectId("..."),
+        fullName: "Aayush Singh",
+        username: "aayush",
+        avatar: "avatar-url",
+        coverImage: "cover-url",
+
+        subscribers: [
+            {
+                _id: ObjectId("sub1"),
+                subscriber: ObjectId("user1"),
+                channel: ObjectId("aayush")
+            },
+            {
+                _id: ObjectId("sub2"),
+                subscriber: ObjectId("user2"),
+                channel: ObjectId("aayush")
+            },
+            {
+                _id: ObjectId("sub3"),
+                subscriber: ObjectId("user3"),
+                channel: ObjectId("aayush")
+            },
+            {
+                _id: ObjectId("sub4"),
+                subscriber: ObjectId("user4"),
+                channel: ObjectId("aayush")
+            },
+            {
+                _id: ObjectId("sub5"),
+                subscriber: ObjectId("user5"),
+                channel: ObjectId("aayush")
+            }
+        ],
+
+        subscribedTo: [
+            {
+                _id: ObjectId("sub6"),
+                subscriber: ObjectId("aayush"),
+                channel: ObjectId("channel1")
+            },
+            {
+                _id: ObjectId("sub7"),
+                subscriber: ObjectId("aayush"),
+                channel: ObjectId("channel2")
+            },
+            {
+                _id: ObjectId("sub8"),
+                subscriber: ObjectId("aayush"),
+                channel: ObjectId("channel3")
+            }
+        ],
+
+        subscribersCount: 5,
+        channelSubscribedToCount: 3,
+        isSubscribed: true
+    }
+    ]
+    */
+    return res
+        .status(200)
+        .json(
+            new apiResponse(
+                200,
+                channel[0],
+                "Channel profile fetched successfully"
+            )
+        );
+});
+
+
+
 export { registerUser,
     loginUser,logoutUser,
     refreshAccessToken,getCurrentUser,
     changeCurrentPassword,changeAccountDetails,
     updateUserAvatar,updateUserCoverImage,
+    getUserChannelProfile,
 
  };
 
