@@ -1,6 +1,6 @@
 import mongoose, { Schema } from "mongoose";  
 import mongooseAggregatePaginate from "mongoose-aggregate-paginate-v2";  
-import { Video } from "./video.model";
+import { Video } from "./video.model.js";
 
 const commentSchema = new Schema({
     content:{
